@@ -176,7 +176,7 @@ function verMapa() {
     }),
     $h('section', { class: 'mas' }, $h('h2', { text: 'Lo que tu diagrama no enseña' }), $h('p', { text: 'La IA es más grande que un agente. Estas ocho salidas van por libre y cada una termina con algo que puedes enseñar.' }),
       $h('ul', { class: 'salidas' }, EXPEDICIONES.map(e => $h('li', {}, $h('h3', { text: e.n }), $h('p', { text: e.o }), fuera(e.t, e.u))))),
-    piezas.length > 0 && llevarme(piezas));
+    piezas.length > 0 && llevarme(piezas), traslado(tocado));
   return { nodos: [cabeza, camino], quita: plano.quita };
 }
 
@@ -202,6 +202,44 @@ function copiador(texto, pedido) {
 function llevarme(piezas) {
   const c = copiador('Copiar mi agente', () => ({ titulo: 'Mi agente, hecho en el Taller de agentes IA', piezas: piezas.map(m => miPieza(m.id)), final: miFinal(piezas[piezas.length - 1].id) })); c.b.classList.add('azul');
   return $h('section', { class: 'llevar' }, $h('h2', { text: 'Llévate tu código' }), $h('p', { text: `Llevas ${piezas.length} ${piezas.length === 1 ? 'pieza' : 'piezas'}. Se copian juntas en un solo fichero: guárdalo como mi_agente.py y úsalo en las tareas de «En tu máquina».` }), c.fila);
+}
+
+/* ───────────── llevar el progreso a otro navegador ───────────── */
+/* Un fichero de fuera puede traer cualquier cosa: solo pasa lo que tiene la forma del progreso. Las fechas futuras se recortan, o ganarían siempre. */
+function limpia(g) {
+  const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, lista = x => Array.isArray(x) ? x : [], sale = {};
+  const fecha = t => Number.isFinite(t) && t > 0 ? Math.min(t, Date.now()) : 0, texto = (d, t, c) => typeof d[c] === 'string' && fecha(d[t]) ? { [t]: fecha(d[t]), [c]: d[c].slice(0, 20000) } : {};
+  for (const m of MISIONES) {
+    const d = obj(obj(g)[m.id]), pasos = {};
+    for (const { id, pistas = [] } of m.programa.pasos) {
+      const p = obj(obj(d.pasos)[id]), vistas = Number.isInteger(p.p) ? Math.max(0, Math.min(p.p, pistas.length)) : 0, q = { ...texto(p, 'tc', 'c'), ...texto(p, 'tb', 'b'), ...(vistas ? { p: vistas } : {}) };
+      if (Object.keys(q).length) pasos[id] = q;
+    }
+    const juega = m.juega.metas.map((_, i) => i).filter(i => lista(d.juega).includes(i)), flechas = lista(d.flechas).filter(f => typeof f === 'string' && f.split('>').length === 2 && f.split('>').every(b => Object.hasOwn(BLOQUES, b)));
+    const campo = typeof d.campo === 'boolean' && fecha(d.tf) ? { tf: fecha(d.tf), campo: d.campo } : {};
+    if (juega.length || flechas.length || Object.keys(pasos).length || campo.tf) sale[m.id] = { juega, flechas, pasos, ...campo };
+  }
+  return sale;
+}
+function traslado(hay) {
+  const frase = aviso(), fichero = $h('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  const exporta = boton('Exportar progreso', () => {
+    if (!hay) return frase.dice('Todavía no hay progreso que exportar.');
+    absorbe(lee()); const u = URL.createObjectURL(new Blob([JSON.stringify({ taller: CLAVE, m: limpia(estado.m) })], { type: 'application/json' }));
+    $h('a', { href: u, download: `taller-progreso-${new Date().toLocaleDateString('sv')}.json` }).click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+    frase.dice('Descargado. Llévalo al otro navegador y pulsa allí «Importar progreso».', 'bien');
+  });
+  fichero.addEventListener('change', async () => {
+    const f = fichero.files[0]; fichero.value = ''; if (!f) return;
+    let d = null; try { d = f.size < 2e7 ? JSON.parse(await f.text()) : null; } catch {}
+    const m = d?.taller === CLAVE ? limpia(d.m) : {};
+    if (!Object.keys(m).length) return frase.dice('Ese fichero no es un progreso exportado del taller. No he cambiado nada.', 'mal');
+    absorbe(m); guarda(); if (!caja.isConnected) return; pinta();
+    const nueva = raiz.querySelector('.traslado'), n = MISIONES.filter(x => hecha(x.id)).length; nueva.scrollIntoView({ block: 'nearest' }); nueva.querySelector('.aviso').dice(`Importado. Llevas ${n} de ${MISIONES.length} misiones.`, 'bien');
+  });
+  const caja = $h('section', { class: 'llevar traslado' }, $h('h2', { text: 'Llévate tu progreso' }), $h('p', { text: 'Descárgalo en un fichero para tener una copia o seguir en otro dispositivo. Al importar se suma a lo que ya tengas: no se pierde nada conseguido y, si un paso está en los dos sitios, se queda el código más reciente.' }),
+    $h('div', { class: 'fila' }, exporta, boton('Importar progreso', () => fichero.click())), fichero, frase);
+  return caja;
 }
 
 /* ───────────── pantalla de una misión ───────────── */

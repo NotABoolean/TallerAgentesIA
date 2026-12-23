@@ -20,7 +20,7 @@ Hace falta conexión, porque el editor, las fuentes y parte de Pyodide vienen de
 
 ## Tu progreso
 
-Se guarda en el `localStorage` de tu navegador y no sale de él. Por eso no pasa de un dispositivo a otro, y se pierde si borras los datos del sitio.
+Se guarda en el `localStorage` de tu navegador y no sale de él. Se pierde si borras los datos del sitio y no pasa solo de un dispositivo a otro: para eso están **Exportar progreso** e **Importar progreso**, al final del mapa.
 
 ## Qué hay en cada archivo
 
